@@ -64,6 +64,21 @@ public class ExpenseController {
             ReceiptResponse receipt,
             Instant createdAt
     ) {
+        static ExpenseResponse from(ExpenseRepository.ExpenseSummaryRow e) {
+            ReceiptResponse receipt = e.receiptName() == null ? null
+                    : new ReceiptResponse(
+                            e.receiptName(),
+                            e.receiptSize() == null ? 0L : e.receiptSize(),
+                            e.receiptType(),
+                            "/api/expenses/" + e.id() + "/receipt"
+                    );
+            return new ExpenseResponse(
+                    e.id(), e.category(), e.title(), e.amount(), e.date(),
+                    e.paidBy(), e.splitAmong(), e.paymentMode(), e.status(),
+                    e.notes(), receipt, e.createdAt()
+            );
+        }
+
         static ExpenseResponse from(Expense e) {
             ReceiptResponse receipt = e.getReceiptName() == null ? null
                     : new ReceiptResponse(
@@ -83,7 +98,7 @@ public class ExpenseController {
     @GetMapping
     @Transactional(readOnly = true)
     public List<ExpenseResponse> list() {
-        return repository.findAllByOrderByDateDescCreatedAtDesc()
+        return repository.findAllSummaryRows()
                 .stream()
                 .map(ExpenseResponse::from)
                 .toList();

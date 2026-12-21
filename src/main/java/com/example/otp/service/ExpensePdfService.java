@@ -1,6 +1,6 @@
 package com.example.otp.service;
 
-import com.example.otp.entity.Expense;
+import com.example.otp.repository.ExpenseRepository.ExpenseSummaryRow;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -39,7 +39,7 @@ public class ExpensePdfService {
     public byte[] generateIndividualSharePdf(
             String recipientPhone,
             String senderPhone,
-            List<Expense> expenses,
+            List<ExpenseSummaryRow> expenses,
             BigDecimal totalAmount,
             BigDecimal splitShareAmount,
             String note,
@@ -54,7 +54,7 @@ public class ExpensePdfService {
     private List<String> buildPages(
             String recipientPhone,
             String senderPhone,
-            List<Expense> expenses,
+            List<ExpenseSummaryRow> expenses,
             BigDecimal totalAmount,
             BigDecimal splitShareAmount,
             String note,
@@ -77,20 +77,20 @@ public class ExpensePdfService {
                     y = startContinuationPage(s, recipientPhone);
                     y = drawTableHeader(s, y);
                 }
-                Expense e = expenses.get(i);
-                int split = Math.max(1, e.getSplitAmong());
-                BigDecimal share = e.getAmount().divide(BigDecimal.valueOf(split), 2, RoundingMode.HALF_UP);
+                ExpenseSummaryRow e = expenses.get(i);
+                int split = Math.max(1, e.splitAmong());
+                BigDecimal share = e.amount().divide(BigDecimal.valueOf(split), 2, RoundingMode.HALF_UP);
 
                 if (i % 2 == 1) {
                     fillRect(s, MARGIN, y - ROW_HEIGHT, TABLE_WIDTH, ROW_HEIGHT, 0.96, 0.97, 0.97);
                 }
 
                 double textY = y - 13.5;
-                drawText(s, "F1", 8, COL_TITLE, textY, truncate(e.getTitle(), 26), 0.10, 0.13, 0.12);
-                drawText(s, "F1", 7.5, COL_CATEGORY, textY, truncate(e.getCategory(), 14), 0.30, 0.35, 0.34);
-                drawText(s, "F1", 7.5, COL_DATE, textY, e.getDate().format(DATE_FMT), 0.30, 0.35, 0.34);
-                drawText(s, "F1", 7.5, COL_PAID_BY, textY, truncate(e.getPaidBy(), 14), 0.30, 0.35, 0.34);
-                drawText(s, "F1", 8, COL_AMOUNT, textY, formatRs(e.getAmount()), 0.10, 0.13, 0.12);
+                drawText(s, "F1", 8, COL_TITLE, textY, truncate(e.title(), 26), 0.10, 0.13, 0.12);
+                drawText(s, "F1", 7.5, COL_CATEGORY, textY, truncate(e.category(), 14), 0.30, 0.35, 0.34);
+                drawText(s, "F1", 7.5, COL_DATE, textY, e.date().format(DATE_FMT), 0.30, 0.35, 0.34);
+                drawText(s, "F1", 7.5, COL_PAID_BY, textY, truncate(e.paidBy(), 14), 0.30, 0.35, 0.34);
+                drawText(s, "F1", 8, COL_AMOUNT, textY, formatRs(e.amount()), 0.10, 0.13, 0.12);
                 drawText(s, "F1", 8, COL_SPLIT + 6, textY, String.valueOf(split), 0.30, 0.35, 0.34);
                 drawText(s, "F2", 8, COL_SHARE, textY, formatRs(share), 0.06, 0.45, 0.40);
 
@@ -131,7 +131,7 @@ public class ExpensePdfService {
         double top = PAGE_HEIGHT - MARGIN;
         // Header banner
         fillRect(s, MARGIN, top - 62, TABLE_WIDTH, 62, 0.07, 0.16, 0.15);
-        drawText(s, "F2", 16, MARGIN + 16, top - 26, "RoomRentExpense Calculator", 1.0, 1.0, 1.0);
+        drawText(s, "F2", 16, MARGIN + 16, top - 26, "FlatWallet", 1.0, 1.0, 1.0);
         drawText(s, "F1", 10, MARGIN + 16, top - 44, "Individual Split Share Statement", 0.78, 0.90, 0.88);
         drawText(s, "F1", 8, TABLE_RIGHT - 150, top - 24, "Generated: " + GENERATED_FMT.format(generatedAt), 0.82, 0.88, 0.87);
 
@@ -169,7 +169,7 @@ public class ExpensePdfService {
 
     private double startContinuationPage(StringBuilder s, String recipientPhone) {
         double top = PAGE_HEIGHT - MARGIN;
-        drawText(s, "F2", 11, MARGIN, top - 12, "RoomRentExpense Calculator — Statement (cont.)", 0.07, 0.16, 0.15);
+        drawText(s, "F2", 11, MARGIN, top - 12, "FlatWallet — Statement (cont.)", 0.07, 0.16, 0.15);
         drawText(s, "F1", 8.5, TABLE_RIGHT - 150, top - 12, "For: " + recipientPhone, 0.35, 0.40, 0.40);
         return top - 28;
     }
@@ -200,7 +200,7 @@ public class ExpensePdfService {
 
     private void drawFooter(StringBuilder s, int pageNum) {
         drawLine(s, MARGIN, 40, TABLE_RIGHT, 40, 0.85, 0.88, 0.88, 0.5);
-        drawText(s, "F1", 7.5, MARGIN, 28, "RoomRentExpense Calculator — Individual Share PDF Receipt", 0.45, 0.48, 0.48);
+        drawText(s, "F1", 7.5, MARGIN, 28, "FlatWallet — Individual Share PDF Receipt", 0.45, 0.48, 0.48);
         drawText(s, "F1", 7.5, TABLE_RIGHT - 42, 28, "Page " + pageNum, 0.45, 0.48, 0.48);
     }
 

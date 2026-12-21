@@ -1,7 +1,7 @@
 package com.example.otp.controller;
 
 import com.example.otp.entity.AppUser;
-import com.example.otp.entity.Expense;
+import com.example.otp.repository.ExpenseRepository.ExpenseAmountRow;
 import com.example.otp.entity.OtpChallenge;
 import com.example.otp.repository.AppUserRepository;
 import com.example.otp.repository.ExpenseRepository;
@@ -32,16 +32,19 @@ public class AdminController {
     private final ExpenseRepository expenseRepository;
     private final SharedReceiptRepository receiptRepository;
     private final OtpChallengeRepository otpRepository;
+    private final AdminUserService adminUserService;
 
     public AdminController(
             AppUserRepository userRepository,
             ExpenseRepository expenseRepository,
             SharedReceiptRepository receiptRepository,
-            OtpChallengeRepository otpRepository) {
+            OtpChallengeRepository otpRepository,
+            AdminUserService adminUserService) {
         this.userRepository = userRepository;
         this.expenseRepository = expenseRepository;
         this.receiptRepository = receiptRepository;
         this.otpRepository = otpRepository;
+        this.adminUserService = adminUserService;
     }
 
     public record AdminOverview(
@@ -100,13 +103,13 @@ public class AdminController {
     @GetMapping("/overview")
     @Transactional(readOnly = true)
     public AdminOverview overview() {
-        List<Expense> expenses = expenseRepository.findAllByOrderByDateDescCreatedAtDesc();
+        List<ExpenseAmountRow> expenses = expenseRepository.findAllAmountRows();
         BigDecimal total = BigDecimal.ZERO;
         BigDecimal splitShare = BigDecimal.ZERO;
-        for (Expense e : expenses) {
-            total = total.add(e.getAmount());
-            splitShare = splitShare.add(e.getAmount().divide(
-                    BigDecimal.valueOf(Math.max(1, e.getSplitAmong())), 6, RoundingMode.HALF_UP));
+        for (ExpenseAmountRow e : expenses) {
+            total = total.add(e.amount());
+            splitShare = splitShare.add(e.amount().divide(
+                    BigDecimal.valueOf(Math.max(1, e.splitAmong())), 6, RoundingMode.HALF_UP));
         }
         return new AdminOverview(
                 userRepository.count(),
@@ -124,9 +127,9 @@ public class AdminController {
     public List<AdminUserSummary> listUsers() {
         Map<String, Integer> counts = new HashMap<>();
         Map<String, BigDecimal> totals = new HashMap<>();
-        for (Expense e : expenseRepository.findAllByOrderByDateDescCreatedAtDesc()) {
-            counts.merge(e.getOwnerPhone(), 1, Integer::sum);
-            totals.merge(e.getOwnerPhone(), e.getAmount(), BigDecimal::add);
+        for (ExpenseAmountRow e : expenseRepository.findAllAmountRows()) {
+            counts.merge(e.ownerPhone(), 1, Integer::sum);
+            totals.merge(e.ownerPhone(), e.amount(), BigDecimal::add);
         }
         return userRepository.findAllByOrderByLastLoginAtDesc().stream()
                 .map(u -> new AdminUserSummary(
@@ -158,6 +161,7 @@ public class AdminController {
         }
         user.setRole(request.role());
         AppUser saved = userRepository.save(user);
+        adminUserService.updateCachedRole(saved.getPhoneNumber(), saved.getRole());
         return new AdminUserSummary(saved.getPhoneNumber(), saved.getRole(), saved.getCreatedAt(), saved.getLastLoginAt(), 0, BigDecimal.ZERO);
     }
 

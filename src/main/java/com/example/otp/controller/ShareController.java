@@ -1,6 +1,6 @@
 package com.example.otp.controller;
 
-import com.example.otp.entity.Expense;
+import com.example.otp.repository.ExpenseRepository.ExpenseSummaryRow;
 import com.example.otp.entity.SharedReceipt;
 import com.example.otp.repository.ExpenseRepository;
 import com.example.otp.repository.OtpChallengeRepository;
@@ -139,13 +139,13 @@ public class ShareController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select at least one user to share with.");
         }
 
-        List<Expense> expenses = expenseRepository.findAllByOrderByDateDescCreatedAtDesc();
+        List<ExpenseSummaryRow> expenses = expenseRepository.findAllSummaryRows();
         BigDecimal total = BigDecimal.ZERO;
         BigDecimal splitShare = BigDecimal.ZERO;
-        for (Expense e : expenses) {
-            total = total.add(e.getAmount());
-            int count = Math.max(1, e.getSplitAmong());
-            splitShare = splitShare.add(e.getAmount().divide(BigDecimal.valueOf(count), 6, RoundingMode.HALF_UP));
+        for (ExpenseSummaryRow e : expenses) {
+            total = total.add(e.amount());
+            int count = Math.max(1, e.splitAmong());
+            splitShare = splitShare.add(e.amount().divide(BigDecimal.valueOf(count), 6, RoundingMode.HALF_UP));
         }
         total = total.setScale(2, RoundingMode.HALF_UP);
         splitShare = splitShare.setScale(2, RoundingMode.HALF_UP);
@@ -182,7 +182,7 @@ public class ShareController {
                 pushDeliveredCount++;
             }
 
-            String smsMessage = "RoomRentExpense PDF from " + senderPhone + ": " + pushMessage;
+            String smsMessage = "FlatWallet PDF from " + senderPhone + ": " + pushMessage;
             boolean smsSent = trySendSms(recipient, smsMessage);
             if (smsSent) {
                 smsSentCount++;

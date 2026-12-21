@@ -6,6 +6,7 @@ import com.example.otp.repository.OtpChallengeRepository;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -21,6 +22,7 @@ public class AdminUserService {
     private final AppUserRepository userRepository;
     private final OtpChallengeRepository otpRepository;
     private final Set<String> configuredAdminPhones;
+    private final ConcurrentHashMap<String, String> roleCache = new ConcurrentHashMap<>();
 
     public AdminUserService(
             AppUserRepository userRepository,
@@ -44,6 +46,7 @@ public class AdminUserService {
             if (existing == null) {
                 String role = configuredAdminPhones.contains(phone) ? ROLE_ADMIN : ROLE_USER;
                 userRepository.save(new AppUser(phone, role, lastLogin, lastLogin));
+                roleCache.put(phone, role);
             } else {
                 if (configuredAdminPhones.contains(phone) && !ROLE_ADMIN.equals(existing.getRole())) {
                     existing.setRole(ROLE_ADMIN);
@@ -51,7 +54,8 @@ public class AdminUserService {
                 if (lastLogin != null && lastLogin.isAfter(existing.getLastLoginAt())) {
                     existing.setLastLoginAt(lastLogin);
                 }
-                userRepository.save(existing);
+                AppUser saved = userRepository.save(existing);
+                roleCache.put(phone, saved.getRole());
             }
         }
         // Ensure configured admin numbers exist even before their first login
@@ -66,6 +70,7 @@ public class AdminUserService {
                     },
                     () -> userRepository.save(new AppUser(phone, ROLE_ADMIN, now, now))
             );
+            roleCache.put(phone, ROLE_ADMIN);
         }
     }
 
@@ -75,13 +80,17 @@ public class AdminUserService {
         AppUser user = userRepository.findById(phoneNumber).orElse(null);
         if (user == null) {
             String role = configuredAdminPhones.contains(phoneNumber) ? ROLE_ADMIN : ROLE_USER;
-            return userRepository.save(new AppUser(phoneNumber, role, now, now));
+            AppUser created = userRepository.save(new AppUser(phoneNumber, role, now, now));
+            roleCache.put(phoneNumber, created.getRole());
+            return created;
         }
         if (configuredAdminPhones.contains(phoneNumber)) {
             user.setRole(ROLE_ADMIN);
         }
         user.setLastLoginAt(now);
-        return userRepository.save(user);
+        AppUser saved = userRepository.save(user);
+        roleCache.put(phoneNumber, saved.getRole());
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -89,9 +98,17 @@ public class AdminUserService {
         if (configuredAdminPhones.contains(phoneNumber)) {
             return ROLE_ADMIN;
         }
-        return userRepository.findById(phoneNumber)
-                .map(AppUser::getRole)
-                .orElse(ROLE_USER);
+        return roleCache.computeIfAbsent(phoneNumber, phone ->
+                userRepository.findById(phone)
+                        .map(AppUser::getRole)
+                        .orElse(ROLE_USER)
+        );
+    }
+
+    public void updateCachedRole(String phoneNumber, String role) {
+        if (phoneNumber != null && role != null) {
+            roleCache.put(phoneNumber, role);
+        }
     }
 
     public boolean isAdmin(String phoneNumber) {

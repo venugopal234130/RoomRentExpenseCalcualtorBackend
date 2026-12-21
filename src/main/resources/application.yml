@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: phone-otp-auth
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/otp_auth}
+    driver-class-name: org.postgresql.Driver
+    username: postgres
+    password: Chinnu@123
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: false
+
+server:
+  port: 8080
+  error:
+    include-message: always
+    include-binding-errors: always
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:4173,http://127.0.0.1:4173
+  sms:
+    provider: ${SMS_PROVIDER:twofactor}
+    twofactor:
+      api-key: ${TWOFACTOR_API_KEY:}
+      channel: ${TWOFACTOR_CHANNEL:VOICE} # VOICE for calls, SMS for text
+      template: ${TWOFACTOR_TEMPLATE:OTP1}
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      from-number: ${TWILIO_FROM_NUMBER:}
+  jwt:
+    secret: ${JWT_SECRET:change-this-development-secret-to-a-long-random-32-byte-value}
+    expiration-seconds: 3600
+  otp:
+    ttl-seconds: 300
+    resend-cooldown-seconds: 60
+    max-attempts: 5
+  admin:
+    phone-numbers: ${ADMIN_PHONE_NUMBERS:+918142719134}
+

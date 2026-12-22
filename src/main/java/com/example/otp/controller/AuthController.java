@@ -37,6 +37,9 @@ public class AuthController {
     public AuthResponse verifyOtp(@Valid @RequestBody VerifyRequest request) {
         otpService.verifyOtp(request.phoneNumber(), request.otp());
         AppUser user = adminUserService.recordLogin(request.phoneNumber());
-        return new AuthResponse(jwtService.createToken(user.getPhoneNumber(), user.getRole()), "Bearer");
+        return new AuthResponse(
+                jwtService.createToken(user.getId(), user.getPhoneNumber(), user.getRole()),
+                "Bearer"
+        );
     }
 }

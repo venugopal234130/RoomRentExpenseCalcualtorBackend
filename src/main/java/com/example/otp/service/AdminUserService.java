@@ -42,7 +42,7 @@ public class AdminUserService {
         for (Object[] row : otpRepository.findLoggedInUsers()) {
             String phone = (String) row[0];
             Instant lastLogin = (Instant) row[1];
-            AppUser existing = userRepository.findById(phone).orElse(null);
+            AppUser existing = userRepository.findByPhoneNumber(phone).orElse(null);
             if (existing == null) {
                 String role = configuredAdminPhones.contains(phone) ? ROLE_ADMIN : ROLE_USER;
                 userRepository.save(new AppUser(phone, role, lastLogin, lastLogin));
@@ -61,7 +61,7 @@ public class AdminUserService {
         // Ensure configured admin numbers exist even before their first login
         Instant now = Instant.now();
         for (String phone : configuredAdminPhones) {
-            userRepository.findById(phone).ifPresentOrElse(
+            userRepository.findByPhoneNumber(phone).ifPresentOrElse(
                     u -> {
                         if (!ROLE_ADMIN.equals(u.getRole())) {
                             u.setRole(ROLE_ADMIN);
@@ -77,7 +77,7 @@ public class AdminUserService {
     @Transactional
     public AppUser recordLogin(String phoneNumber) {
         Instant now = Instant.now();
-        AppUser user = userRepository.findById(phoneNumber).orElse(null);
+        AppUser user = userRepository.findByPhoneNumber(phoneNumber).orElse(null);
         if (user == null) {
             String role = configuredAdminPhones.contains(phoneNumber) ? ROLE_ADMIN : ROLE_USER;
             AppUser created = userRepository.save(new AppUser(phoneNumber, role, now, now));
@@ -99,7 +99,7 @@ public class AdminUserService {
             return ROLE_ADMIN;
         }
         return roleCache.computeIfAbsent(phoneNumber, phone ->
-                userRepository.findById(phone)
+                userRepository.findByPhoneNumber(phone)
                         .map(AppUser::getRole)
                         .orElse(ROLE_USER)
         );

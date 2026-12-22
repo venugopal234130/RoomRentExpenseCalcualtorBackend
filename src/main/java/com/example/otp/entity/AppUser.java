@@ -2,11 +2,16 @@ package com.example.otp.entity;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "app_users")
 public class AppUser {
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", nullable = false, updatable = false)
+    private UUID id;
+
     @Column(name = "phone_number", nullable = false, length = 20)
     private String phoneNumber;
 
@@ -31,6 +36,7 @@ public class AppUser {
     public void setRole(String role) { this.role = role; }
     public void setLastLoginAt(Instant lastLoginAt) { this.lastLoginAt = lastLoginAt; }
 
+    public UUID getId() { return id; }
     public String getPhoneNumber() { return phoneNumber; }
     public String getRole() { return role; }
     public Instant getCreatedAt() { return createdAt; }

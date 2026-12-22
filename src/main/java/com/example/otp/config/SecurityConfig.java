@@ -51,11 +51,8 @@ public class SecurityConfig {
                                 "/error"
                         ).permitAll()
 
-                        // Admin-only endpoints
-                        .requestMatchers(
-                                "/api/admin/**",
-                                "/api/share/**"
-                        ).hasRole("ADMIN")
+                        // System administration remains global; share endpoints authorize per group.
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         // All remaining endpoints require authentication
                         .anyRequest().authenticated()

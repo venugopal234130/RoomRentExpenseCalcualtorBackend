@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   application:
     name: phone-otp-auth
   servlet:
@@ -6,25 +8,32 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/otp_auth}
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
-    username: postgres
-    password: Chinnu@123
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
     show-sql: false
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
 
 server:
   port: 8080
+  compression:
+    enabled: true
+    min-response-size: 1024
   error:
     include-message: always
     include-binding-errors: always
 
 app:
   cors:
-    allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:4173,http://127.0.0.1:4173
+    allowed-origins: "http://localhost:*,http://127.0.0.1:*,http://[::1]:*,https://room-expense-calculator.onrender.com"
   sms:
     provider: ${SMS_PROVIDER:twofactor}
     twofactor:

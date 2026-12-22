@@ -1,13 +1,17 @@
 package com.example.otp.controller;
 
 import com.example.otp.entity.AppUser;
+import com.example.otp.entity.Expense;
 import com.example.otp.repository.ExpenseRepository.ExpenseAmountRow;
 import com.example.otp.entity.OtpChallenge;
+import com.example.otp.entity.SharedReceipt;
 import com.example.otp.repository.AppUserRepository;
 import com.example.otp.repository.ExpenseRepository;
 import com.example.otp.repository.OtpChallengeRepository;
 import com.example.otp.repository.SharedReceiptRepository;
 import com.example.otp.service.AdminUserService;
+import com.example.otp.security.AuthenticatedUser;
+import com.example.otp.service.GroupMembershipService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
@@ -33,18 +37,21 @@ public class AdminController {
     private final SharedReceiptRepository receiptRepository;
     private final OtpChallengeRepository otpRepository;
     private final AdminUserService adminUserService;
+    private final GroupMembershipService groupMembershipService;
 
     public AdminController(
             AppUserRepository userRepository,
             ExpenseRepository expenseRepository,
             SharedReceiptRepository receiptRepository,
             OtpChallengeRepository otpRepository,
-            AdminUserService adminUserService) {
+            AdminUserService adminUserService,
+            GroupMembershipService groupMembershipService) {
         this.userRepository = userRepository;
         this.expenseRepository = expenseRepository;
         this.receiptRepository = receiptRepository;
         this.otpRepository = otpRepository;
         this.adminUserService = adminUserService;
+        this.groupMembershipService = groupMembershipService;
     }
 
     public record AdminOverview(
@@ -102,8 +109,13 @@ public class AdminController {
 
     @GetMapping("/overview")
     @Transactional(readOnly = true)
-    public AdminOverview overview() {
-        List<ExpenseAmountRow> expenses = expenseRepository.findAllAmountRows();
+    public AdminOverview overview(Authentication auth) {
+        requireLegacyAdmin(auth);
+        List<ExpenseAmountRow> expenses = expenseRepository
+                .findSummaryRowsByGroupId(Expense.LEGACY_GROUP_ID)
+                .stream()
+                .map(e -> new ExpenseAmountRow(e.ownerPhone(), e.amount(), e.splitAmong()))
+                .toList();
         BigDecimal total = BigDecimal.ZERO;
         BigDecimal splitShare = BigDecimal.ZERO;
         for (ExpenseAmountRow e : expenses) {
@@ -117,17 +129,21 @@ public class AdminController {
                 expenses.size(),
                 total.setScale(2, RoundingMode.HALF_UP),
                 splitShare.setScale(2, RoundingMode.HALF_UP),
-                receiptRepository.count(),
+                receiptRepository.countByGroupId(Expense.LEGACY_GROUP_ID),
                 otpRepository.count()
         );
     }
 
     @GetMapping("/users")
     @Transactional(readOnly = true)
-    public List<AdminUserSummary> listUsers() {
+    public List<AdminUserSummary> listUsers(Authentication auth) {
+        requireLegacyAdmin(auth);
         Map<String, Integer> counts = new HashMap<>();
         Map<String, BigDecimal> totals = new HashMap<>();
-        for (ExpenseAmountRow e : expenseRepository.findAllAmountRows()) {
+        for (ExpenseAmountRow e : expenseRepository.findSummaryRowsByGroupId(Expense.LEGACY_GROUP_ID)
+                .stream()
+                .map(row -> new ExpenseAmountRow(row.ownerPhone(), row.amount(), row.splitAmong()))
+                .toList()) {
             counts.merge(e.ownerPhone(), 1, Integer::sum);
             totals.merge(e.ownerPhone(), e.amount(), BigDecimal::add);
         }
@@ -149,7 +165,7 @@ public class AdminController {
             @Valid @RequestBody RoleUpdateRequest request,
             Authentication auth) {
         String phoneNumber = request.phoneNumber().trim();
-        AppUser user = userRepository.findById(phoneNumber)
+        AppUser user = userRepository.findByPhoneNumber(phoneNumber)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         if (AdminUserService.ROLE_USER.equals(request.role())
                 && AdminUserService.ROLE_ADMIN.equals(user.getRole())
@@ -167,17 +183,22 @@ public class AdminController {
 
     @GetMapping("/receipts")
     @Transactional(readOnly = true)
-    public List<AdminReceiptSummary> listReceipts() {
-        return receiptRepository.findAllSummaries();
+    public List<AdminReceiptSummary> listReceipts(Authentication auth) {
+        requireLegacyAdmin(auth);
+        return receiptRepository.findSummariesByGroupId(Expense.LEGACY_GROUP_ID);
     }
 
     @DeleteMapping("/receipts/{id}")
     @Transactional
-    public ResponseEntity<Void> deleteReceipt(@PathVariable UUID id) {
-        if (!receiptRepository.existsById(id)) {
+    public ResponseEntity<Void> deleteReceipt(@PathVariable UUID id, Authentication auth) {
+        requireLegacyAdmin(auth);
+        SharedReceipt receipt = receiptRepository.findById(id)
+                .filter(candidate -> Expense.LEGACY_GROUP_ID.equals(candidate.getGroupId()))
+                .orElse(null);
+        if (receipt == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Receipt not found");
         }
-        receiptRepository.deleteById(id);
+        receiptRepository.delete(receipt);
         return ResponseEntity.noContent().build();
     }
 
@@ -188,5 +209,9 @@ public class AdminController {
                 .limit(100)
                 .map(AdminOtpLog::from)
                 .toList();
+    }
+
+    private void requireLegacyAdmin(Authentication auth) {
+        groupMembershipService.requireAdmin(Expense.LEGACY_GROUP_ID, AuthenticatedUser.from(auth).id());
     }
 }

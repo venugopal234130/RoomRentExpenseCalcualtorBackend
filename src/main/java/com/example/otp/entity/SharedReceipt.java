@@ -14,6 +14,9 @@ public class SharedReceipt {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @Column(name = "group_id")
+    private UUID groupId;
+
     @Column(name = "sender_phone", nullable = false, length = 20)
     private String senderPhone;
 
@@ -47,6 +50,14 @@ public class SharedReceipt {
     public SharedReceipt(String senderPhone, String recipientPhone, BigDecimal totalAmount,
                          BigDecimal splitShareAmount, int expenseCount, String note,
                          String fileName, byte[] pdfData) {
+        this(Expense.LEGACY_GROUP_ID, senderPhone, recipientPhone, totalAmount,
+                splitShareAmount, expenseCount, note, fileName, pdfData);
+    }
+
+    public SharedReceipt(UUID groupId, String senderPhone, String recipientPhone, BigDecimal totalAmount,
+                         BigDecimal splitShareAmount, int expenseCount, String note,
+                         String fileName, byte[] pdfData) {
+        this.groupId = groupId;
         this.senderPhone = senderPhone;
         this.recipientPhone = recipientPhone;
         this.totalAmount = totalAmount;
@@ -59,6 +70,7 @@ public class SharedReceipt {
     }
 
     public UUID getId() { return id; }
+    public UUID getGroupId() { return groupId; }
     public String getSenderPhone() { return senderPhone; }
     public String getRecipientPhone() { return recipientPhone; }
     public BigDecimal getTotalAmount() { return totalAmount; }

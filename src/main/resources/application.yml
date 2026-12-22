@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   application:
     name: phone-otp-auth
   servlet:
@@ -12,9 +14,13 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
     show-sql: false
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
 
 server:
   port: 8080

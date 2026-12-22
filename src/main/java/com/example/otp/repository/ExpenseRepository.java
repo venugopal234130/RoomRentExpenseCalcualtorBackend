@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -34,12 +35,10 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
     @Query("SELECT new com.example.otp.repository.ExpenseRepository$ExpenseSummaryRow(" +
             "e.id, e.ownerPhone, e.category, e.title, e.amount, e.date, e.paidBy, e.splitAmong, " +
             "e.paymentMode, e.status, e.notes, e.receiptName, e.receiptSize, e.receiptType, e.createdAt) " +
-            "FROM Expense e ORDER BY e.date DESC, e.createdAt DESC")
-    List<ExpenseSummaryRow> findAllSummaryRows();
+            "FROM Expense e WHERE e.groupId = :groupId ORDER BY e.date DESC, e.createdAt DESC")
+    List<ExpenseSummaryRow> findSummaryRowsByGroupId(@Param("groupId") UUID groupId);
 
-    @Query("SELECT new com.example.otp.repository.ExpenseRepository$ExpenseAmountRow(" +
-            "e.ownerPhone, e.amount, e.splitAmong) FROM Expense e")
-    List<ExpenseAmountRow> findAllAmountRows();
+    List<Expense> findAllByGroupIdOrderByDateDescCreatedAtDesc(UUID groupId);
 
-    Optional<Expense> findByIdAndOwnerPhone(UUID id, String ownerPhone);
+    Optional<Expense> findByIdAndGroupId(UUID id, UUID groupId);
 }

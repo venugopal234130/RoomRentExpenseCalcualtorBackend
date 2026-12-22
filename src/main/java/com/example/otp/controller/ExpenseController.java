@@ -1,7 +1,11 @@
 package com.example.otp.controller;
 
 import com.example.otp.entity.Expense;
+import com.example.otp.entity.GroupMember;
+import com.example.otp.entity.GroupRole;
+import com.example.otp.security.AuthenticatedUser;
 import com.example.otp.repository.ExpenseRepository;
+import com.example.otp.service.GroupMembershipService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.io.IOException;
@@ -30,9 +34,11 @@ public class ExpenseController {
     );
 
     private final ExpenseRepository repository;
+    private final GroupMembershipService groupMembershipService;
 
-    public ExpenseController(ExpenseRepository repository) {
+    public ExpenseController(ExpenseRepository repository, GroupMembershipService groupMembershipService) {
         this.repository = repository;
+        this.groupMembershipService = groupMembershipService;
     }
 
     public record ExpenseRequest(
@@ -97,8 +103,10 @@ public class ExpenseController {
 
     @GetMapping
     @Transactional(readOnly = true)
-    public List<ExpenseResponse> list() {
-        return repository.findAllSummaryRows()
+    public List<ExpenseResponse> list(Authentication auth) {
+        UUID userId = AuthenticatedUser.from(auth).id();
+        groupMembershipService.requireMember(Expense.LEGACY_GROUP_ID, userId);
+        return repository.findSummaryRowsByGroupId(Expense.LEGACY_GROUP_ID)
                 .stream()
                 .map(ExpenseResponse::from)
                 .toList();
@@ -106,15 +114,22 @@ public class ExpenseController {
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
-    public ExpenseResponse get(@PathVariable UUID id) {
-        return ExpenseResponse.from(findAny(id));
+    public ExpenseResponse get(@PathVariable UUID id, Authentication auth) {
+        AuthenticatedUser user = AuthenticatedUser.from(auth);
+        groupMembershipService.requireMember(Expense.LEGACY_GROUP_ID, user.id());
+        return ExpenseResponse.from(findLegacy(id));
     }
 
     @PostMapping
     @Transactional
     public ResponseEntity<ExpenseResponse> create(@Valid @RequestBody ExpenseRequest req, Authentication auth) {
+        AuthenticatedUser user = AuthenticatedUser.from(auth);
+        groupMembershipService.requireMember(Expense.LEGACY_GROUP_ID, user.id());
+        groupMembershipService.requireActiveGroup(Expense.LEGACY_GROUP_ID);
         Expense expense = new Expense(
-                auth.getName(), req.category().trim(), req.title().trim(), req.amount(),
+                user.phoneNumber(), Expense.LEGACY_GROUP_ID, user.id(), null,
+                com.example.otp.entity.SplitType.LEGACY,
+                req.category().trim(), req.title().trim(), req.amount(),
                 req.date(), req.paidBy().trim(), req.splitAmong(), req.paymentMode().trim(),
                 req.status().trim(), req.notes() == null ? "" : req.notes().trim()
         );
@@ -166,8 +181,10 @@ public class ExpenseController {
 
     @GetMapping("/{id}/receipt")
     @Transactional(readOnly = true)
-    public ResponseEntity<byte[]> getReceipt(@PathVariable UUID id) {
-        Expense expense = findAny(id);
+    public ResponseEntity<byte[]> getReceipt(@PathVariable UUID id, Authentication auth) {
+        AuthenticatedUser user = AuthenticatedUser.from(auth);
+        groupMembershipService.requireMember(Expense.LEGACY_GROUP_ID, user.id());
+        Expense expense = findLegacy(id);
         if (expense.getReceiptData() == null || expense.getReceiptType() == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Receipt not found");
         }
@@ -177,18 +194,21 @@ public class ExpenseController {
                 .body(expense.getReceiptData());
     }
 
-    private Expense findAny(UUID id) {
-        return repository.findById(id)
+    private Expense findLegacy(UUID id) {
+        return repository.findByIdAndGroupId(id, Expense.LEGACY_GROUP_ID)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense not found"));
     }
 
     private Expense findOwned(UUID id, Authentication auth) {
-        boolean isAdmin = auth.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-        if (isAdmin) {
-            return findAny(id);
+        AuthenticatedUser user = AuthenticatedUser.from(auth);
+        GroupMember membership = groupMembershipService.requireMember(Expense.LEGACY_GROUP_ID, user.id());
+        groupMembershipService.requireActiveGroup(Expense.LEGACY_GROUP_ID);
+        Expense expense = findLegacy(id);
+        if (membership.getRole() == GroupRole.ADMIN
+                || user.id().equals(expense.getCreatedByUserId())
+                || (expense.getCreatedByUserId() == null && user.phoneNumber().equals(expense.getOwnerPhone()))) {
+            return expense;
         }
-        return repository.findByIdAndOwnerPhone(id, auth.getName())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense not found"));
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense not found");
     }
 }

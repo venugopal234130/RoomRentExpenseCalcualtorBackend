@@ -1,6 +1,7 @@
 package com.example.otp.controller;
 
 import com.example.otp.service.AdminUserService;
+import com.example.otp.security.AuthenticatedUser;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -22,6 +23,7 @@ public class ProfileController {
         String role = adminUserService.getRole(phoneNumber);
 
         ProfileResponse response = new ProfileResponse(
+                AuthenticatedUser.from(authentication).id(),
                 phoneNumber,
                 AdminUserService.ROLE_ADMIN.equals(role)
                         ? "Admin authenticated successfully"
@@ -33,6 +35,7 @@ public class ProfileController {
     }
 
     public record ProfileResponse(
+            java.util.UUID id,
             String phoneNumber,
             String message,
             String role

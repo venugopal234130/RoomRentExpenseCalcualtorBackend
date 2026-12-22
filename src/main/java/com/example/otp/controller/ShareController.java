@@ -2,11 +2,14 @@ package com.example.otp.controller;
 
 import com.example.otp.repository.ExpenseRepository.ExpenseSummaryRow;
 import com.example.otp.entity.SharedReceipt;
+import com.example.otp.entity.Expense;
+import com.example.otp.security.AuthenticatedUser;
 import com.example.otp.repository.ExpenseRepository;
 import com.example.otp.repository.OtpChallengeRepository;
 import com.example.otp.repository.SharedReceiptRepository;
 import com.example.otp.service.ExpensePdfService;
 import com.example.otp.service.SmsSender;
+import com.example.otp.service.GroupMembershipService;
 import com.example.otp.websocket.NotificationWebSocketEndpoint;
 import com.twilio.Twilio;
 import com.twilio.rest.api.v2010.account.Message;
@@ -49,6 +52,7 @@ public class ShareController {
     private final SharedReceiptRepository receiptRepository;
     private final ExpensePdfService pdfService;
     private final SmsSender smsSender;
+    private final GroupMembershipService groupMembershipService;
     private final String twilioSid;
     private final String twilioToken;
     private final String twilioFrom;
@@ -60,6 +64,7 @@ public class ShareController {
             SharedReceiptRepository receiptRepository,
             ExpensePdfService pdfService,
             SmsSender smsSender,
+            GroupMembershipService groupMembershipService,
             @Value("${app.sms.twilio.account-sid:}") String twilioSid,
             @Value("${app.sms.twilio.auth-token:}") String twilioToken,
             @Value("${app.sms.twilio.from-number:}") String twilioFrom) {
@@ -68,6 +73,7 @@ public class ShareController {
         this.receiptRepository = receiptRepository;
         this.pdfService = pdfService;
         this.smsSender = smsSender;
+        this.groupMembershipService = groupMembershipService;
         this.twilioSid = twilioSid == null ? "" : twilioSid.trim();
         this.twilioToken = twilioToken == null ? "" : twilioToken.trim();
         this.twilioFrom = twilioFrom == null ? "" : twilioFrom.trim();
@@ -117,7 +123,8 @@ public class ShareController {
 
     @GetMapping("/users")
     @Transactional(readOnly = true)
-    public List<LoggedInUser> listLoggedInUsers() {
+    public List<LoggedInUser> listLoggedInUsers(Authentication auth) {
+        groupMembershipService.requireAdmin(Expense.LEGACY_GROUP_ID, AuthenticatedUser.from(auth).id());
         return otpRepository.findLoggedInUsers().stream()
                 .map(row -> {
                     String phone = (String) row[0];
@@ -129,6 +136,7 @@ public class ShareController {
     @PostMapping("/send-pdf")
     @Transactional
     public SharePdfResult generateAndSendPdfs(@Valid @RequestBody ShareRequest request, Authentication auth) {
+        groupMembershipService.requireAdmin(Expense.LEGACY_GROUP_ID, AuthenticatedUser.from(auth).id());
         Set<String> recipients = new LinkedHashSet<>();
         for (String phone : request.recipientPhones()) {
             if (phone != null && !phone.isBlank()) {
@@ -139,7 +147,7 @@ public class ShareController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select at least one user to share with.");
         }
 
-        List<ExpenseSummaryRow> expenses = expenseRepository.findAllSummaryRows();
+        List<ExpenseSummaryRow> expenses = expenseRepository.findSummaryRowsByGroupId(Expense.LEGACY_GROUP_ID);
         BigDecimal total = BigDecimal.ZERO;
         BigDecimal splitShare = BigDecimal.ZERO;
         for (ExpenseSummaryRow e : expenses) {
@@ -168,7 +176,7 @@ public class ShareController {
             String safePhone = recipient.replaceAll("[^0-9]", "");
             String fileName = "expense-share-" + safePhone + "-" + dateStamp + ".pdf";
             SharedReceipt saved = receiptRepository.save(new SharedReceipt(
-                    senderPhone, recipient, total, splitShare, expenses.size(), note, fileName, pdfBytes
+                    Expense.LEGACY_GROUP_ID, senderPhone, recipient, total, splitShare, expenses.size(), note, fileName, pdfBytes
             ));
             String downloadUrl = "/api/share/receipts/" + saved.getId() + "/pdf";
 
@@ -210,9 +218,12 @@ public class ShareController {
     @PostMapping("/notify")
     @Transactional(readOnly = true)
     public PushNotifyResult pushNotify(@Valid @RequestBody PushNotifyRequest request, Authentication auth) {
+        groupMembershipService.requireAdmin(Expense.LEGACY_GROUP_ID, AuthenticatedUser.from(auth).id());
         String senderPhone = auth.getName();
         SharedReceipt receipt = request.receiptId() == null ? null
-                : receiptRepository.findById(request.receiptId()).orElse(null);
+                : receiptRepository.findById(request.receiptId())
+                        .filter(candidate -> Expense.LEGACY_GROUP_ID.equals(candidate.getGroupId()))
+                        .orElse(null);
 
         NumberFormat inr = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-IN"));
         String title = (request.title() == null || request.title().isBlank())
@@ -283,6 +294,7 @@ public class ShareController {
     @Transactional(readOnly = true)
     public ResponseEntity<byte[]> downloadReceiptPdf(@PathVariable UUID id) {
         SharedReceipt receipt = receiptRepository.findById(id)
+                .filter(candidate -> Expense.LEGACY_GROUP_ID.equals(candidate.getGroupId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Receipt PDF not found"));
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)

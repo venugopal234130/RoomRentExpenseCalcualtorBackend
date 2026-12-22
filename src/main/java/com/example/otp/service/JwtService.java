@@ -8,6 +8,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -25,14 +26,20 @@ public class JwtService {
     }
 
     public String createToken(String phoneNumber, String role) {
+        return createToken(null, phoneNumber, role);
+    }
+
+    public String createToken(UUID userId, String phoneNumber, String role) {
         Instant now = Instant.now();
-        return Jwts.builder()
+        var token = Jwts.builder()
                 .subject(phoneNumber)
                 .claim("role", role == null ? AdminUserService.ROLE_USER : role)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(expirationSeconds)))
-                .signWith(key)
-                .compact();
+                .expiration(Date.from(now.plusSeconds(expirationSeconds)));
+        if (userId != null) {
+            token.claim("userId", userId.toString());
+        }
+        return token.signWith(key).compact();
     }
 
     public String parseSubject(String token) {

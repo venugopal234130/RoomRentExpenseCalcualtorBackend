@@ -11,12 +11,27 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "expenses", indexes = @Index(name = "idx_expenses_owner_phone", columnList = "owner_phone"))
 public class Expense {
+    public static final UUID LEGACY_GROUP_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(name = "owner_phone", nullable = false, length = 20)
     private String ownerPhone;
+
+    @Column(name = "group_id", nullable = false)
+    private UUID groupId;
+
+    @Column(name = "created_by_user_id")
+    private UUID createdByUserId;
+
+    @Column(name = "paid_by_user_id")
+    private UUID paidByUserId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "split_type", nullable = false, length = 16)
+    private SplitType splitType = SplitType.LEGACY;
 
     @Column(nullable = false, length = 40)
     private String category;
@@ -66,7 +81,19 @@ public class Expense {
     public Expense(String ownerPhone, String category, String title, BigDecimal amount,
                    LocalDate date, String paidBy, int splitAmong, String paymentMode,
                    String status, String notes) {
+        this(ownerPhone, LEGACY_GROUP_ID, null, null, SplitType.LEGACY,
+                category, title, amount, date, paidBy, splitAmong, paymentMode, status, notes);
+    }
+
+    public Expense(String ownerPhone, UUID groupId, UUID createdByUserId, UUID paidByUserId,
+                   SplitType splitType, String category, String title, BigDecimal amount,
+                   LocalDate date, String paidBy, int splitAmong, String paymentMode,
+                   String status, String notes) {
         this.ownerPhone = ownerPhone;
+        this.groupId = groupId;
+        this.createdByUserId = createdByUserId;
+        this.paidByUserId = paidByUserId;
+        this.splitType = splitType;
         this.category = category;
         this.title = title;
         this.amount = amount;
@@ -92,6 +119,14 @@ public class Expense {
         this.notes = notes == null ? "" : notes;
     }
 
+    public void updateGroupExpense(UUID paidByUserId, SplitType splitType, String category, String title,
+                                   BigDecimal amount, LocalDate date, String paidBy, int splitAmong,
+                                   String paymentMode, String status, String notes) {
+        update(category, title, amount, date, paidBy, splitAmong, paymentMode, status, notes);
+        this.paidByUserId = paidByUserId;
+        this.splitType = splitType;
+    }
+
     public void setReceipt(String name, long size, String type, byte[] data) {
         this.receiptName = name;
         this.receiptSize = size;
@@ -108,6 +143,10 @@ public class Expense {
 
     public UUID getId() { return id; }
     public String getOwnerPhone() { return ownerPhone; }
+    public UUID getGroupId() { return groupId; }
+    public UUID getCreatedByUserId() { return createdByUserId; }
+    public UUID getPaidByUserId() { return paidByUserId; }
+    public SplitType getSplitType() { return splitType; }
     public String getCategory() { return category; }
     public String getTitle() { return title; }
     public BigDecimal getAmount() { return amount; }

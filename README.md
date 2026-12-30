@@ -17,6 +17,10 @@ mvn spring-boot:run
 
 For local testing without an SMS gateway, set `SMS_PROVIDER=log` so the OTP is printed in the console.
 
+For 2Factor SMS OTP delivery, set `SMS_PROVIDER=twofactor` and provide `TWOFACTOR_API_KEY` through the environment or a local, untracked `.env` file. `TWOFACTOR_CHANNEL` defaults to `SMS`; configure the provider's SMS template with `TWOFACTOR_TEMPLATE` if needed. Do not commit provider credentials.
+
+The public health endpoint is `GET http://localhost:8080/actuator/health`. It reports application and dependency health without exposing component details.
+
 ## 2. API flow
 
 Use E.164 phone format (India example: `+919876543210`).
@@ -87,5 +91,6 @@ This is a starter project, not a production-ready identity service. Before deplo
 | `app.otp.resend-cooldown-seconds` | 60 | Minimum resend interval |
 | `app.otp.max-attempts` | 5 | Verification attempts |
 | `app.jwt.expiration-seconds` | 3600 | Access-token lifetime |
-| `app.sms.provider` | `log` | `log` or `twilio` |
+| `app.sms.provider` | `twofactor` | `log`, `twilio`, or `twofactor` |
+| `app.sms.twofactor.api-key` | — | 2Factor API key; set via `TWOFACTOR_API_KEY` |
 

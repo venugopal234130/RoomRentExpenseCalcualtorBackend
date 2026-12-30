@@ -31,6 +31,15 @@ server:
     include-message: always
     include-binding-errors: always
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
 app:
   cors:
     allowed-origins: "http://localhost:*,http://127.0.0.1:*,http://[::1]:*,https://room-expense-calculator.onrender.com"
@@ -38,12 +47,12 @@ app:
     provider: ${SMS_PROVIDER:twofactor}
     twofactor:
       api-key: ${TWOFACTOR_API_KEY:}
-      channel: ${TWOFACTOR_CHANNEL:VOICE} # VOICE for calls, SMS for text
+      channel: ${TWOFACTOR_CHANNEL:SMS}
       template: ${TWOFACTOR_TEMPLATE:OTP1}
     twilio:
-      account-sid: ${TWILIO_ACCOUNT_SID:}
+      account-sid: ${TWILIO_ACCOUNT_SID:ACc191752f4d03219275409727408c5678}
       auth-token: ${TWILIO_AUTH_TOKEN:}
-      from-number: ${TWILIO_FROM_NUMBER:}
+      from-number: ${TWILIO_FROM_NUMBER:+918142719134}
   jwt:
     secret: ${JWT_SECRET:change-this-development-secret-to-a-long-random-32-byte-value}
     expiration-seconds: 3600

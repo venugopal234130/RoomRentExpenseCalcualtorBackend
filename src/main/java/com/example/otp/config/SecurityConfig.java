@@ -48,6 +48,7 @@ public class SecurityConfig {
                                 "/api/auth/**",
                                 "/api/share/receipts/*/pdf",
                                 "/ws/**",
+                                "/actuator/health",
                                 "/error"
                         ).permitAll()
 

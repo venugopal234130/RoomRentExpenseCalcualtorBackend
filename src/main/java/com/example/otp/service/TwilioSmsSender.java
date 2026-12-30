@@ -10,11 +10,21 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = "app.sms.provider", havingValue = "twilio")
 public class TwilioSmsSender implements SmsSender {
-    public TwilioSmsSender(@Value("${app.sms.twilio.account-sid}") String sid,
-                           @Value("${app.sms.twilio.auth-token}") String token) {
-        Twilio.init(sid, token);
+    private final String from;
+
+    public TwilioSmsSender(
+            @Value("${app.sms.twilio.account-sid:}") String sid,
+            @Value("${app.sms.twilio.auth-token:}") String token,
+            @Value("${app.sms.twilio.from-number:}") String from) {
+        if (sid == null || sid.isBlank() || token == null || token.isBlank()
+                || from == null || from.isBlank()) {
+            throw new IllegalStateException(
+                    "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER are required when app.sms.provider=twilio");
+        }
+        Twilio.init(sid.trim(), token.trim());
+        this.from = from.trim();
     }
-    @Value("${app.sms.twilio.from-number}") private String from;
+
     @Override public void send(String phoneNumber, String message) {
         Message.creator(new PhoneNumber(phoneNumber), new PhoneNumber(from), message).create();
     }

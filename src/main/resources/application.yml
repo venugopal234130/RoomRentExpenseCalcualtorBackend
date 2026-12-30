@@ -50,9 +50,9 @@ app:
       channel: ${TWOFACTOR_CHANNEL:SMS}
       template: ${TWOFACTOR_TEMPLATE:OTP1}
     twilio:
-      account-sid: ${TWILIO_ACCOUNT_SID:ACc191752f4d03219275409727408c5678}
+      account-sid: ${TWILIO_ACCOUNT_SID:}
       auth-token: ${TWILIO_AUTH_TOKEN:}
-      from-number: ${TWILIO_FROM_NUMBER:+918142719134}
+      from-number: ${TWILIO_FROM_NUMBER:}
   jwt:
     secret: ${JWT_SECRET:change-this-development-secret-to-a-long-random-32-byte-value}
     expiration-seconds: 3600

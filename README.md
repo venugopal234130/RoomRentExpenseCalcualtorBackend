@@ -19,6 +19,8 @@ For local testing without an SMS gateway, set `SMS_PROVIDER=log` so the OTP is p
 
 For 2Factor SMS OTP delivery, set `SMS_PROVIDER=twofactor` and provide `TWOFACTOR_API_KEY` through the environment or a local, untracked `.env` file. `TWOFACTOR_CHANNEL` defaults to `SMS`; configure the provider's SMS template with `TWOFACTOR_TEMPLATE` if needed. Do not commit provider credentials.
 
+The Docker build excludes local `.env` files. For Render, add provider credentials as service environment variables. If using Twilio, set `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER`; no Twilio credentials are hard-coded in the image.
+
 The public health endpoint is `GET http://localhost:8080/actuator/health`. It reports application and dependency health without exposing component details.
 
 ## 2. API flow
